@@ -258,22 +258,8 @@ def _resolve_challenge(req: V1RequestBase, method: str) -> ChallengeResolutionT:
             logging.debug('A used instance of webdriver has been destroyed')
 
 
-def click_verify(driver: WebDriver, num_tabs: int = 1):
-    try:
-        logging.debug("Try to find the Cloudflare verify checkbox...")
-        actions = ActionChains(driver)
-        actions.pause(5)
-        for _ in range(num_tabs):
-            actions.send_keys(Keys.TAB).pause(0.1)
-        actions.pause(1)
-        actions.send_keys(Keys.SPACE).perform()
-        
-        logging.debug(f"Cloudflare verify checkbox clicked after {num_tabs} tabs!")
-    except Exception:
-        logging.debug("Cloudflare verify checkbox not found on the page.")
-    finally:
-        driver.switch_to.default_content()
-
+def click_verify(driver: WebDriver):
+    click_checkbox(driver)
     try:
         logging.debug("Try to find the Cloudflare 'Verify you are human' button...")
         button = driver.find_element(
@@ -291,16 +277,32 @@ def click_verify(driver: WebDriver, num_tabs: int = 1):
 
     time.sleep(2)
 
+def click_checkbox(driver: WebDriver,num_tabs=1):
+    try:
+        logging.debug("Try to find the Cloudflare verify checkbox...")
+        actions = ActionChains(driver)
+        actions.pause(5)
+        for _ in range(num_tabs):
+            actions.send_keys(Keys.TAB).pause(0.1)
+        actions.pause(1)
+        actions.send_keys(Keys.SPACE).perform()
+        logging.debug(f"Cloudflare verify checkbox clicked after {num_tabs} tabs!")
+    except Exception:
+        logging.debug("Cloudflare verify checkbox not found on the page.")
+    finally:
+        driver.switch_to.default_content()
+
 def _get_turnstile_token(driver: WebDriver, tabs: int):
     token_input = driver.find_element(By.CSS_SELECTOR, "input[name='cf-turnstile-response']")
     current_value = token_input.get_attribute("value")
     while True:
-        click_verify(driver, num_tabs=tabs)
-        turnstile_token = token_input.get_attribute("value")
-        if turnstile_token:
-            if turnstile_token != current_value:
+        click_checkbox(driver,tabs)
+        for _ in range(30):
+            turnstile_token = token_input.get_attribute("value")
+            if turnstile_token and turnstile_token != current_value:
                 logging.info(f"Turnstile token: {turnstile_token}")
                 return turnstile_token
+            time.sleep(0.1)
         logging.debug(f"Failed to extract token possibly click failed")        
 
         # reset focus
